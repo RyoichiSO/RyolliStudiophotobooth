@@ -149,12 +149,57 @@ function dots(){
 dots();
 
 /* strip rendering */
+/* ---- canvas filter support check + fallback for Safari/iOS ---- */
+const NATIVE_FILTER=(()=>{try{
+  const a=document.createElement('canvas');a.width=a.height=1;
+  const x=a.getContext('2d');if(!('filter' in x))return false;
+  x.filter='invert(1)';x.fillStyle='#000';x.fillRect(0,0,1,1);
+  return x.getImageData(0,0,1,1).data[0]>200;
+}catch(e){return false}})();
+
+function filterOps(str){const o=[];str.replace(/([\w-]+)\(([^)]*)\)/g,(m,n,v)=>{o.push([n,parseFloat(v)]);return m});return o}
+
+function opMatrix(n,v){
+  const k=1-Math.min(Math.max(v,0),1);
+  if(n==='grayscale')return[.2126+.7874*k,.7152-.7152*k,.0722-.0722*k,.2126-.2126*k,.7152+.2848*k,.0722-.0722*k,.2126-.2126*k,.7152-.7152*k,.0722+.9278*k];
+  if(n==='sepia')return[.393+.607*k,.769-.769*k,.189-.189*k,.349-.349*k,.686+.314*k,.168-.168*k,.272-.272*k,.534-.534*k,.131+.869*k];
+  if(n==='saturate')return[.213+.787*v,.715-.715*v,.072-.072*v,.213-.213*v,.715+.285*v,.072-.072*v,.213-.213*v,.715-.715*v,.072+.928*v];
+  if(n==='hue-rotate'){const r=v*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    return[.213+c*.787-s*.213,.715-c*.715-s*.715,.072-c*.072+s*.928,.213-c*.213+s*.143,.715+c*.285+s*.14,.072-c*.072-s*.283,.213-c*.213-s*.787,.715-c*.715+s*.715,.072+c*.928+s*.072];}
+  return null;
+}
+
+function applyOps(d,ops){
+  for(const [n,v] of ops){
+    const m=opMatrix(n,v);
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      if(m){d[i]=m[0]*r+m[1]*g+m[2]*b;d[i+1]=m[3]*r+m[4]*g+m[5]*b;d[i+2]=m[6]*r+m[7]*g+m[8]*b}
+      else if(n==='contrast'){d[i]=(r-127.5)*v+127.5;d[i+1]=(g-127.5)*v+127.5;d[i+2]=(b-127.5)*v+127.5}
+      else if(n==='brightness'){d[i]=r*v;d[i+1]=g*v;d[i+2]=b*v}
+    }
+  }
+}
+
+function filteredSource(p){
+  const f=FILTERS[filter];
+  if(f==='none'||NATIVE_FILTER)return p;
+  if(p._fk===filter)return p._fc;           // cached
+  const c=document.createElement('canvas');c.width=p.width;c.height=p.height;
+  const x=c.getContext('2d');x.drawImage(p,0,0);
+  const im=x.getImageData(0,0,c.width,c.height);
+  applyOps(im.data,filterOps(f));x.putImageData(im,0,0);
+  p._fk=filter;p._fc=c;return c;
+}
+
 function drawPhoto(c,p,x,y,w,h){
+  const src=filteredSource(p);
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
-  c.filter=FILTERS[filter];
+  if(NATIVE_FILTER)c.filter=FILTERS[filter];
   const r=Math.max(w/p.width,h/p.height),dw=p.width*r,dh=p.height*r;
-  c.drawImage(p,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
-  c.restore();c.filter='none';
+  c.drawImage(src,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  c.restore();
+  if(NATIVE_FILTER)c.filter='none';
 }
 function render(){
   const n=slots?slots.length:+$('shots').value;
