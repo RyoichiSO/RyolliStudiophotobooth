@@ -133,6 +133,7 @@ function setTemplate(img){
   $('layoutRow').style.display=n?'none':'flex';
   $('tplInfo').textContent=img?(n?`Found ${n} photo windows in your template, so photos are placed automatically.`:'No photo windows found. Use the layout sliders to line photos up.'):'';
   photos=photos.slice(0,n||+$('shots').value);
+  updateAutoOption();
   render();dots();
 }
 $('tpl').onchange=e=>{
@@ -263,18 +264,6 @@ const blobOf=()=>new Promise(r=>strip.toBlob(r,'image/png'));
 $('dl').onclick=async()=>{
   const a=document.createElement('a');a.download='photostrip-'+Date.now()+'.png';a.href=URL.createObjectURL(await blobOf());a.click();
 };
-$('print').onclick=async()=>{
-  if(!photos.length){alert('Take photos before printing the strip.');return}
-  const button=$('print'),image=$('printImage');
-  button.disabled=true;
-  try{
-    image.src=strip.toDataURL('image/png');
-    await image.decode();
-    window.print();
-  }catch(e){
-    alert('Could not prepare the photo strip for printing.');
-  }finally{button.disabled=false}
-};
 $('share').onclick=async()=>{
   const f=new File([await blobOf()],'photostrip.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f],title:'My photo strip'})}catch(e){}
@@ -364,21 +353,129 @@ function buildGif(frames,w,h,delayCs){
     b.push(0)}
   b.push(0x3B);return new Uint8Array(b)}
 
-/* ===== GIF button: animated loop of the photos only ===== */
+/* ===== GIF of the photos only ===== */
 function gifAspect(){
   if(slots&&slots[0])return slots[0].w/slots[0].h;
   const n=+$('shots').value,W=600,H=Math.round(600*(n*0.36+0.55));
   const mt=H*$('mt').value/100,mb=H*$('mb').value/100,ms=W*$('ms').value/100,gap=H*$('mg').value/100;
   return (W-2*ms)/((H-mt-mb-gap*(n-1))/n)}
+async function makeGifBlob(gw=480){
+  await new Promise(r=>setTimeout(r,30));
+  const gh=Math.max(2,Math.round(gw/gifAspect())),cv=document.createElement('canvas');
+  cv.width=gw;cv.height=gh;const c=cv.getContext('2d',{willReadFrequently:true}),frames=[];
+  for(const p of photos){c.fillStyle='#1E130E';c.fillRect(0,0,gw,gh);drawPhoto(c,p,0,0,gw,gh);frames.push(c.getImageData(0,0,gw,gh).data)}
+  return new Blob([buildGif(frames,gw,gh,80)],{type:'image/gif'})}
 $('gif').onclick=async()=>{
   if(!photos.length){alert('Take your photos first, then download the GIF.');return}
   const btn=$('gif'),old=btn.textContent;btn.textContent='Making GIF…';btn.disabled=true;
-  await new Promise(r=>setTimeout(r,30));
   try{
-    const gw=480,gh=Math.max(2,Math.round(gw/gifAspect())),cv=document.createElement('canvas');
-    cv.width=gw;cv.height=gh;const c=cv.getContext('2d',{willReadFrequently:true}),frames=[];
-    for(const p of photos){c.fillStyle='#1E130E';c.fillRect(0,0,gw,gh);drawPhoto(c,p,0,0,gw,gh);frames.push(c.getImageData(0,0,gw,gh).data)}
-    const bytes=buildGif(frames,gw,gh,80),a=document.createElement('a');
-    a.download='ryolli-photos-'+Date.now()+'.gif';a.href=URL.createObjectURL(new Blob([bytes],{type:'image/gif'}));a.click();
+    const blob=await makeGifBlob(),a=document.createElement('a');
+    a.download='ryolli-photos-'+Date.now()+'.gif';a.href=URL.createObjectURL(blob);a.click();
   }catch(e){alert('Could not make the GIF on this device.')}
   btn.textContent=old;btn.disabled=false};
+
+/* ===== EMAIL: GIF + photo strip ===== */
+const toB64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(blob)});
+async function stripJpeg(maxBytes){
+  const t=document.createElement('canvas');t.width=strip.width;t.height=strip.height;
+  const x=t.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,t.width,t.height);x.drawImage(strip,0,0);
+  let b;
+  for(const q of [.92,.85,.75,.65,.55]){
+    b=await new Promise(r=>t.toBlob(r,'image/jpeg',q));
+    if(b.size<=maxBytes)break}
+  return b}
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+$('emailBtn').onclick=async()=>{
+  const to=$('emailTo').value.trim(),msg=$('emailMsg'),btn=$('emailBtn');
+  if(!photos.length){msg.textContent='Take your photos first.';return}
+  if(!EMAIL_RE.test(to)){msg.textContent='Please enter a valid email address.';return}
+  btn.disabled=true;msg.textContent='Preparing your photos…';
+  try{
+    const gif=await makeGifBlob(400),jpg=await stripJpeg(1300000);
+    if((gif.size+jpg.size)*1.34>4100000){msg.textContent='Photos are too large to email. Try a smaller template.';btn.disabled=false;return}
+    msg.textContent='Sending…';
+    const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({to,gif:await toB64(gif),strip:await toB64(jpg)})});
+    if(r.status===404||r.status===405)msg.textContent='Email sending needs the Vercel API and will not work with a local static server. Deploy to Vercel or run the project with Vercel CLI.';
+    else if(!r.ok){
+      let detail='';
+      try{detail=(await r.json()).error||''}catch(e){}
+      if(detail)msg.textContent=detail;
+      else msg.textContent='Could not send the email. Please try again.';
+    }
+    else{msg.textContent='Sent! Check your inbox (and spam folder) for '+to+'.';$('emailTo').value=''}
+  }catch(e){msg.textContent='Something went wrong. Please try again.'}
+  btn.disabled=false};
+
+/* ===== PRINT: size, copies, paper mode, auto-fit to custom template ===== */
+const PSIZES={'2x6':[2,6],'3x4':[3,4],'6x4':[6,4]};
+const STD_SIZES=[[2,6],[4,6],[3,4],[6,4]];
+function autoSize(){
+  const a=tplImg.naturalWidth/tplImg.naturalHeight;
+  let best=STD_SIZES[0],bd=1e9;
+  STD_SIZES.forEach(s=>{const d=Math.abs(s[0]/s[1]-a)/a;if(d<bd){bd=d;best=s}});
+  if(bd<.06)return best;
+  const L=6;return a<1?[+(L*a).toFixed(2),L]:[L,+(L/a).toFixed(2)]}
+function updateAutoOption(){
+  const sel=$('pSize');let o=sel.querySelector('option[value="auto"]');
+  if(tplImg){
+    const [w,h]=autoSize();
+    if(!o){o=document.createElement('option');o.value='auto';sel.insertBefore(o,sel.firstChild)}
+    o.textContent=`Match my template (${w} × ${h} in)`;sel.value='auto';
+  }else if(o){const was=sel.value==='auto';o.remove();if(was)sel.value='2x6'}
+  togglePhotoPick()}
+function togglePhotoPick(){const v=$('pSize').value;$('pPhotoWrap').style.display=(v==='3x4'||v==='6x4')?'flex':'none'}
+$('pSize').onchange=togglePhotoPick;
+(function(){$('pPhoto').innerHTML='<option value="last">Last photo</option>'+[1,2,3,4,5,6].map(n=>`<option value="${n}">Photo ${n}</option>`).join('')})();
+function printSpec(){
+  const v=$('pSize').value;
+  if(v==='auto'&&tplImg){const [wi,hi]=autoSize();return{kind:'auto',wi,hi}}
+  const k=PSIZES[v]?v:'2x6';return{kind:k,wi:PSIZES[k][0],hi:PSIZES[k][1]}}
+function printCanvas(spec){
+  const cv=document.createElement('canvas');
+  cv.width=Math.round(spec.wi*300);cv.height=Math.round(spec.hi*300);
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height,P=PAPERS[paper];
+  c.fillStyle=spec.kind==='auto'?'#fff':P.bg;c.fillRect(0,0,W,H);
+  if(spec.kind==='auto'){c.drawImage(strip,0,0,W,H);return cv}
+  if(spec.kind==='2x6'){
+    const r=Math.min(W/strip.width,H/strip.height),dw=strip.width*r,dh=strip.height*r;
+    c.drawImage(strip,(W-dw)/2,(H-dh)/2,dw,dh);return cv}
+  const m=W*(spec.kind==='3x4'?.06:.05),ww=W-2*m,wh=spec.kind==='3x4'?ww:H*.74;
+  const sel=$('pPhoto').value,idx=sel==='last'?photos.length-1:Math.min(+sel-1,photos.length-1);
+  c.fillStyle='#1E130E';c.fillRect(m,m,ww,wh);
+  drawPhoto(c,photos[idx],m,m,ww,wh);
+  const lg=P.light?logoLight:logoDark,fh=H-m-wh,cy=m+wh+fh/2;
+  if(lg.complete&&lg.naturalWidth){
+    const ar=lg.naturalWidth/lg.naturalHeight,lw=Math.min(W*.5,fh*.55*ar),lh=lw/ar;
+    c.drawImage(lg,(W-lw)/2,cy-lh/2,lw,lh)}
+  return cv}
+function printCSS(wi,hi,mode){
+  const base=`@media print{
+    html,body{background:#fff!important;margin:0!important;padding:0!important}
+    body>*:not(#printSheet){display:none!important}
+    #printSheet{position:static!important;margin:0!important;padding:0!important}
+    #printSheet img{display:block!important;flex:none;width:${wi}in!important;height:${hi}in!important;max-width:none!important;break-inside:avoid}`;
+  if(mode==='exact')return base+`
+    @page{size:${wi}in ${hi}in;margin:0}
+    #printSheet{display:block!important}
+    #printSheet img{break-after:page}
+    #printSheet img:last-child{break-after:auto}}`;
+  return base+`
+    @page{size:8.5in 11in;margin:.25in}
+    #printSheet{display:flex!important;flex-wrap:wrap;gap:.25in;align-content:flex-start}}`}
+$('print').onclick=async()=>{
+  if(!photos.length){alert('Take photos before printing.');return}
+  const btn=$('print'),spec=printSpec(),mode=$('pMode').value;
+  const copies=Math.max(1,Math.min(10,+$('pCopies').value||1));
+  btn.disabled=true;
+  try{
+    const url=printCanvas(spec).toDataURL('image/png'),sheet=$('printSheet'),imgs=[];
+    sheet.innerHTML='';
+    for(let i=0;i<copies;i++){const im=new Image();im.alt='Print copy '+(i+1);im.src=url;sheet.appendChild(im);imgs.push(im)}
+    await Promise.all(imgs.map(i=>i.decode()));
+    let st=$('printStyle');
+    if(!st){st=document.createElement('style');st.id='printStyle';document.head.appendChild(st)}
+    st.textContent=printCSS(spec.wi,spec.hi,mode);
+    window.print();
+  }catch(e){alert('Could not prepare the print.')}
+  finally{btn.disabled=false}};

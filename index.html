@@ -57,7 +57,7 @@
     <button class="btn" id="resetTpl">Use default</button>
   </div>
   <small id="tplInfo"></small>
-  <small>Use a transparent PNG with “windows” where photos should show. Adjust the layout sliders so the photos line up with your windows.</small>
+  <small>Use a transparent PNG with “windows” where photos should show.</small>
   <div class="row" id="layoutRow">
     <label>Top %<input type="range" id="mt" min="0" max="30" step=".5" value="4"></label>
     <label>Bottom %<input type="range" id="mb" min="0" max="40" step=".5" value="12"></label>
@@ -72,12 +72,41 @@
     <button class="btn" id="save">💾 Save to gallery</button>
     <button class="btn" id="gif">🎞 Download GIF</button>
     <button class="btn" id="dl">⬇ Download PNG</button>
-    <button class="btn" id="print">🖨️ Print 2 × 6 in</button>
     <button class="btn" id="share">📤 Share / Save to phone</button>
     <button class="btn" id="clear">Clear</button>
   </div>
-  <small>Prints a 2 × 6 in strip near the left edge of Letter paper (¼ in margin). Choose Letter paper and Actual size (100%) in the print dialog.</small>
+
+  <h3>Email my photos</h3>
+  <div class="row emailrow">
+    <input type="email" id="emailTo" placeholder="guest@email.com" autocomplete="email" inputmode="email">
+    <button class="btn" id="emailBtn">📧 Email GIF + photo</button>
+  </div>
+  <small id="emailMsg">Your email is only used to send these photos.</small>
+
+  <h3>Print</h3>
+  <div class="row" style="justify-content:center">
+    <label>Print size
+      <select id="pSize">
+        <option value="2x6">2 × 6 in (photostrip)</option>
+        <option value="3x4">3 × 4 in (polaroid)</option>
+        <option value="6x4">6 × 4 in (4R)</option>
+      </select>
+    </label>
+    <label>Copies<input type="number" id="pCopies" min="1" max="10" value="2"></label>
+    <label>Paper
+      <select id="pMode">
+        <option value="letter">Letter, copies side by side</option>
+        <option value="exact">Exact size, 1 copy per page</option>
+      </select>
+    </label>
+    <label id="pPhotoWrap" style="display:none">Photo<select id="pPhoto"></select></label>
+  </div>
+  <div class="row" style="margin-top:10px;justify-content:center">
+    <button class="btn" id="print">🖨️ Print</button>
+  </div>
+  <small>In the print dialog, set Scale to Actual size (100%) and Margins to Default or None.</small>
 </section>
+
 <section class="panel" style="grid-column:1/-1">
   <h3 style="margin-top:0">Saved strips <span id="gcount"></span></h3>
   <div id="gallery" class="gallery"></div>
@@ -86,7 +115,7 @@
 </section>
 </main>
 
-<div id="printSheet" aria-hidden="true"><img id="printImage" alt="Photo strip"></div>
+<div id="printSheet" aria-hidden="true"></div>
 <script src="script.js"></script>
 </body>
 </html>
