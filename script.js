@@ -321,3 +321,64 @@ Object.entries(PAPERS).forEach(([n,p])=>{
 });
 logoDark.onload=logoLight.onload=render;
 if(document.fonts){Promise.all([document.fonts.load('600 20px Montserrat'),document.fonts.load('500 20px Fredoka')]).then(render).catch(()=>{})}
+
+/* ===== GIF encoder (self-contained) ===== */
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function gifPalette(){const p=new Uint8Array(768);let i=0;
+  for(let r=0;r<6;r++)for(let g=0;g<7;g++)for(let b=0;b<6;b++){p[i++]=Math.round(r*51);p[i++]=Math.round(g*255/6);p[i++]=Math.round(b*51)}
+  return p}
+function gifQuantize(d,w,h){
+  const o=new Uint8Array(w*h);
+  for(let y=0,p=0;y<h;y++)for(let x=0;x<w;x++,p++){
+    const t=BAYER[(y&3)*4+(x&3)]/16-.47,q=p*4;
+    let r=Math.round(d[q]/255*5+t*.9),g=Math.round(d[q+1]/255*6+t*.9),b=Math.round(d[q+2]/255*5+t*.9);
+    r=r<0?0:r>5?5:r;g=g<0?0:g>6?6:g;b=b<0?0:b>5?5:b;
+    o[p]=r*42+g*6+b}
+  return o}
+function gifLZW(idx){
+  const clear=256,eoi=257,out=[],dict=new Int16Array(4096*256);
+  let size=9,next=258,cur=0,nb=0;
+  const emit=c=>{cur|=c<<nb;nb+=size;while(nb>=8){out.push(cur&255);cur>>=8;nb-=8}};
+  dict.fill(-1);emit(clear);let prefix=idx[0];
+  for(let i=1;i<idx.length;i++){
+    const k=idx[i],key=(prefix<<8)|k;
+    if(dict[key]>=0){prefix=dict[key];continue}
+    emit(prefix);
+    dict[key]=next++;
+    if(next>(1<<size)&&size<12)size++;
+    if(next>=4096){emit(clear);dict.fill(-1);size=9;next=258}
+    prefix=k}
+  emit(prefix);emit(eoi);if(nb>0)out.push(cur&255);
+  return out}
+function buildGif(frames,w,h,delayCs){
+  const b=[],u16=n=>b.push(n&255,(n>>8)&255);
+  'GIF89a'.split('').forEach(c=>b.push(c.charCodeAt(0)));
+  u16(w);u16(h);b.push(0xF7,0,0);
+  gifPalette().forEach(v=>b.push(v));
+  b.push(0x21,0xFF,0x0B);'NETSCAPE2.0'.split('').forEach(c=>b.push(c.charCodeAt(0)));b.push(3,1,0,0,0);
+  for(const f of frames){
+    b.push(0x21,0xF9,4,0x04);u16(delayCs);b.push(0,0);
+    b.push(0x2C);u16(0);u16(0);u16(w);u16(h);b.push(0);
+    b.push(8);const data=gifLZW(gifQuantize(f,w,h));
+    for(let i=0;i<data.length;i+=255){const ch=data.slice(i,i+255);b.push(ch.length);for(const v of ch)b.push(v)}
+    b.push(0)}
+  b.push(0x3B);return new Uint8Array(b)}
+
+/* ===== GIF button: animated loop of the photos only ===== */
+function gifAspect(){
+  if(slots&&slots[0])return slots[0].w/slots[0].h;
+  const n=+$('shots').value,W=600,H=Math.round(600*(n*0.36+0.55));
+  const mt=H*$('mt').value/100,mb=H*$('mb').value/100,ms=W*$('ms').value/100,gap=H*$('mg').value/100;
+  return (W-2*ms)/((H-mt-mb-gap*(n-1))/n)}
+$('gif').onclick=async()=>{
+  if(!photos.length){alert('Take your photos first, then download the GIF.');return}
+  const btn=$('gif'),old=btn.textContent;btn.textContent='Making GIF…';btn.disabled=true;
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const gw=480,gh=Math.max(2,Math.round(gw/gifAspect())),cv=document.createElement('canvas');
+    cv.width=gw;cv.height=gh;const c=cv.getContext('2d',{willReadFrequently:true}),frames=[];
+    for(const p of photos){c.fillStyle='#1E130E';c.fillRect(0,0,gw,gh);drawPhoto(c,p,0,0,gw,gh);frames.push(c.getImageData(0,0,gw,gh).data)}
+    const bytes=buildGif(frames,gw,gh,80),a=document.createElement('a');
+    a.download='ryolli-photos-'+Date.now()+'.gif';a.href=URL.createObjectURL(new Blob([bytes],{type:'image/gif'}));a.click();
+  }catch(e){alert('Could not make the GIF on this device.')}
+  btn.textContent=old;btn.disabled=false};
