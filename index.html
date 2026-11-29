@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ryolli Studio Photobooth</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1E130E">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="logo-light.png" alt="Ryolli Studio"><p>Roll with the moment</p></header>
+<main>
+<section class="panel">
+  <div class="cam">
+    <video id="v" autoplay playsinline muted></video>
+    <div id="count"></div><div id="flash"></div>
+    <div id="msg">Starting camera…</div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <button class="big" id="go">START</button>
+
+  <h3>Filters</h3>
+  <div class="chips" id="filters"></div>
+
+  <h3>Camera</h3>
+  <div class="row">
+    <label>Device<select id="camSel"></select></label>
+    <label>Quality<select id="res"><option value="0">Auto</option><option value="720">720p</option><option value="1080" selected>1080p</option></select></label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn" id="flip">🔄 Flip front/back</button>
+    <label style="flex:none;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="mirror" checked> Mirror</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn" id="setDef">⭐ Set as default camera</button>
+    <button class="btn" id="clrDef">Clear</button>
+  </div>
+  <small id="defInfo"></small>
+  <label id="zoomWrap" style="display:none;margin-top:8px">Zoom<input type="range" id="zoom"></label>
+
+  <h3>Settings</h3>
+  <div class="row">
+    <label>Photos<select id="shots"><option>2</option><option>3</option><option selected>4</option></select></label>
+    <label>Countdown (s)<input type="number" id="secs" min="1" max="10" value="3"></label>
+  </div>
+
+  <h3>Strip color</h3>
+  <div class="chips" id="papers"></div>
+
+  <h3>Strip template (PNG)</h3>
+  <div class="row">
+    <input type="file" id="tpl" accept="image/png">
+    <button class="btn" id="resetTpl">Use default</button>
+  </div>
+  <small id="tplInfo"></small>
+  <small>Use a transparent PNG with “windows” where photos should show. Adjust the layout sliders so the photos line up with your windows.</small>
+  <div class="row" id="layoutRow">
+    <label>Top %<input type="range" id="mt" min="0" max="30" step=".5" value="4"></label>
+    <label>Bottom %<input type="range" id="mb" min="0" max="40" step=".5" value="12"></label>
+    <label>Sides %<input type="range" id="ms" min="0" max="30" step=".5" value="8"></label>
+    <label>Gap %<input type="range" id="mg" min="0" max="15" step=".5" value="3"></label>
+  </div>
+</section>
+
+<section class="panel stripwrap">
+  <canvas id="strip"></canvas>
+  <div class="row" style="margin-top:12px;justify-content:center">
+    <button class="btn" id="save">💾 Save to gallery</button>
+    <button class="btn" id="dl">⬇ Download PNG</button>
+    <button class="btn" id="share">📤 Share / Save to phone</button>
+    <button class="btn" id="clear">Clear</button>
+  </div>
+</section>
+<section class="panel" style="grid-column:1/-1">
+  <h3 style="margin-top:0">Saved strips <span id="gcount"></span></h3>
+  <div id="gallery" class="gallery"></div>
+  <button class="btn" id="install" style="display:none;margin-top:10px">📲 Install app</button>
+  <small>Strips are stored privately on this device (browser storage). They stay after you close the app.</small>
+</section>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
