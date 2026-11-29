@@ -41,3 +41,12 @@ small{opacity:.7;display:block;margin-top:6px;font-size:12px;font-weight:500}
 .g{flex:none;text-align:center}
 .g img{height:220px;display:block;border:2px solid var(--dark);border-radius:6px;background:#fff}
 .g .row{justify-content:center;margin-top:8px}
+#printSheet{display:none}
+@page{size:letter portrait;margin:0}
+@media print{
+  html,body{width:8.5in!important;height:11in!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  #printSheet,#printSheet *{visibility:visible!important}
+  #printSheet{display:block!important;position:fixed;inset:0 auto auto 0;width:8.5in;height:11in;margin:0;padding:0;background:#fff;z-index:99999}
+  #printImage{display:block;position:absolute;left:.25in;top:.25in;width:2in;height:6in;max-width:none;max-height:none;object-fit:fill;border:0;border-radius:0}
+}

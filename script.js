@@ -263,6 +263,18 @@ const blobOf=()=>new Promise(r=>strip.toBlob(r,'image/png'));
 $('dl').onclick=async()=>{
   const a=document.createElement('a');a.download='photostrip-'+Date.now()+'.png';a.href=URL.createObjectURL(await blobOf());a.click();
 };
+$('print').onclick=async()=>{
+  if(!photos.length){alert('Take photos before printing the strip.');return}
+  const button=$('print'),image=$('printImage');
+  button.disabled=true;
+  try{
+    image.src=strip.toDataURL('image/png');
+    await image.decode();
+    window.print();
+  }catch(e){
+    alert('Could not prepare the photo strip for printing.');
+  }finally{button.disabled=false}
+};
 $('share').onclick=async()=>{
   const f=new File([await blobOf()],'photostrip.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f],title:'My photo strip'})}catch(e){}
