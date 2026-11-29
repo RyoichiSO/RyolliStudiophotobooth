@@ -11,26 +11,21 @@ Print the current strip as a 2 × 6 in image near the left edge of Letter photo 
 On a phone: host the folder over https (Netlify, GitHub Pages, Vercel), open the link, then
 "Add to Home Screen" / the Install button.
 
-## Email setup
+## QR code sharing
 
-Email delivery is provided by the Vercel serverless function in `api/send.js`.
-Deploy the project on Vercel and configure these environment variables:
+When a session finishes, the booth page uploads the photo strip (JPG) and the GIF and shows a QR code.
+Scanning it opens `/s/<id>` (`view.html`), a page where the guest can see and save both files.
+Nothing is emailed and the booth no longer has a GIF download button.
 
-- `RESEND_API_KEY`: an API key from Resend
-- `EMAIL_FROM`: a verified sender address, for example `Ryolli Studio <photos@example.com>`
-- `UPSTASH_REDIS_REST_URL`: the REST URL for an Upstash Redis database
-- `UPSTASH_REDIS_REST_TOKEN`: the Upstash REST token
+Needs Vercel (the `api/` folder only runs there):
 
-The sender domain or address must be verified with Resend. Redeploy after changing environment variables.
-Email does not work from `python -m http.server` or a local `file://` page because those environments
-do not run the `/api/send` function.
+1. In your Vercel project go to Storage, create a **Blob** store and connect it to the project.
+   That adds `BLOB_READ_WRITE_TOKEN` automatically.
+2. Deploy (`package.json` installs `@vercel/blob`, `vercel.json` maps `/s/:id` to the viewer page).
+3. Open the booth from the deployed https address, not localhost, or the QR will point at an address the guest's phone can't reach.
 
-The email includes an animated GIF in the message body and also attaches both the GIF and JPG strip.
-You can use `onboarding@resend.dev` only as a temporary sender for Resend's sandbox; it may deliver
-only to the email address registered on your Resend account. Verify a sender domain before delivering
-to arbitrary guest addresses.
-
-The endpoint only accepts same-origin requests, validates the GIF/JPEG data, and uses Upstash to
-limit each IP to 10 emails per hour and each recipient to 3 emails per hour. It fails closed if the
-rate-limiter settings are missing or unavailable. Keep all four values in Vercel's server-side
-environment variables; never put API keys or Redis tokens in `script.js` or other browser files.
+Notes:
+- Files are kept for 7 days (`KEEP_DAYS` in `api/_lib.js`); old ones are deleted whenever a new session is uploaded.
+- Optional: set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to cap uploads at 120 per IP per hour.
+- `RESEND_API_KEY` and `EMAIL_FROM` are no longer used and can be removed from Vercel.
+- Locally (`python -m http.server`) everything else still works; the QR step just shows an error.

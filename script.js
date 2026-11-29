@@ -21,7 +21,7 @@ const v=$('v'), strip=$('strip');
 /* filters UI */
 Object.keys(FILTERS).forEach(n=>{
   const b=document.createElement('button');b.className='chip'+(n===filter?' on':'');b.textContent=n;
-  b.onclick=()=>{filter=n;[...$('filters').children].forEach(c=>c.classList.toggle('on',c===b));v.style.filter=FILTERS[n]==='none'?'':FILTERS[n];render()};
+  b.onclick=()=>{filter=n;[...$('filters').children].forEach(c=>c.classList.toggle('on',c===b));v.style.filter=FILTERS[n]==='none'?'':FILTERS[n];render();if(photos.length)staleQR()};
   $('filters').appendChild(b);
 });
 
@@ -247,7 +247,7 @@ function snap(){
 function beep(f,d){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.1;o.start();o.stop(a.currentTime+d)}catch(e){}}
 $('go').onclick=async()=>{
   if(busy||!v.videoWidth){return}
-  busy=true;$('go').disabled=true;photos=[];render();dots();
+  busy=true;$('go').disabled=true;photos=[];qrReset();$('qrBtn').textContent='📱 Show QR code';render();dots();
   const n=+$('shots').value,secs=Math.max(1,+$('secs').value||3);
   for(let i=0;i<n;i++){
     for(let s=secs;s>0;s--){$('count').textContent=s;beep(520,.12);await wait(1000)}
@@ -257,9 +257,9 @@ $('go').onclick=async()=>{
     await wait(60);$('flash').style.transition='opacity .4s';$('flash').style.opacity=0;
     await wait(900);
   }
-  busy=false;$('go').disabled=false;$('go').textContent='AGAIN!';await saveStrip(true);
+  busy=false;$('go').disabled=false;$('go').textContent='AGAIN!';await saveStrip(true);publishQR();
 };
-$('clear').onclick=()=>{photos=[];render();dots()};
+$('clear').onclick=()=>{photos=[];qrReset();$('qrBtn').textContent='📱 Show QR code';render();dots()};
 const blobOf=()=>new Promise(r=>strip.toBlob(r,'image/png'));
 $('dl').onclick=async()=>{
   const a=document.createElement('a');a.download='photostrip-'+Date.now()+'.png';a.href=URL.createObjectURL(await blobOf());a.click();
@@ -305,7 +305,7 @@ $('install').onclick=async()=>{if(inst){inst.prompt();inst=null;$('install').sty
 /* strip colors + brand fonts */
 Object.entries(PAPERS).forEach(([n,p])=>{
   const b=document.createElement('button');b.className='chip sw'+(n===paper?' on':'');b.title=n;b.style.background=p.bg;
-  b.onclick=()=>{paper=n;[...$('papers').children].forEach(c=>c.classList.toggle('on',c===b));render()};
+  b.onclick=()=>{paper=n;[...$('papers').children].forEach(c=>c.classList.toggle('on',c===b));render();if(photos.length)staleQR()};
   $('papers').appendChild(b);
 });
 logoDark.onload=logoLight.onload=render;
@@ -365,16 +365,7 @@ async function makeGifBlob(gw=480){
   cv.width=gw;cv.height=gh;const c=cv.getContext('2d',{willReadFrequently:true}),frames=[];
   for(const p of photos){c.fillStyle='#1E130E';c.fillRect(0,0,gw,gh);drawPhoto(c,p,0,0,gw,gh);frames.push(c.getImageData(0,0,gw,gh).data)}
   return new Blob([buildGif(frames,gw,gh,80)],{type:'image/gif'})}
-$('gif').onclick=async()=>{
-  if(!photos.length){alert('Take your photos first, then download the GIF.');return}
-  const btn=$('gif'),old=btn.textContent;btn.textContent='Making GIF…';btn.disabled=true;
-  try{
-    const blob=await makeGifBlob(),a=document.createElement('a');
-    a.download='ryolli-photos-'+Date.now()+'.gif';a.href=URL.createObjectURL(blob);a.click();
-  }catch(e){alert('Could not make the GIF on this device.')}
-  btn.textContent=old;btn.disabled=false};
-
-/* ===== EMAIL: GIF + photo strip ===== */
+/* ===== QR: upload the strip + GIF, show a code that opens the guest page ===== */
 const toB64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(blob)});
 async function stripJpeg(maxBytes){
   const t=document.createElement('canvas');t.width=strip.width;t.height=strip.height;
@@ -384,28 +375,39 @@ async function stripJpeg(maxBytes){
     b=await new Promise(r=>t.toBlob(r,'image/jpeg',q));
     if(b.size<=maxBytes)break}
   return b}
-const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-$('emailBtn').onclick=async()=>{
-  const to=$('emailTo').value.trim(),msg=$('emailMsg'),btn=$('emailBtn');
-  if(!photos.length){msg.textContent='Take your photos first.';return}
-  if(!EMAIL_RE.test(to)){msg.textContent='Please enter a valid email address.';return}
-  btn.disabled=true;msg.textContent='Preparing your photos…';
+
+let qrToken=0;            // bumps whenever the strip changes, so late uploads never show a stale code
+function drawQR(text){
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),cv=$('qr'),c=cv.getContext('2d'),px=Math.floor(480/n);
+  cv.width=cv.height=n*px;
+  c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.fillStyle='#1E130E';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(k*px,r*px,px,px)}
+function qrReset(){qrToken++;$('qrcard').hidden=true;$('qrBtn').disabled=false}
+async function publishQR(){
+  if(!photos.length){alert('Take your photos first, then show the QR code.');return}
+  const my=++qrToken,card=$('qrcard'),msg=$('qrMsg');
+  card.hidden=false;card.classList.add('busy');$('qrRetry').hidden=true;$('qrBtn').disabled=true;
+  msg.textContent='This takes a few seconds…';
+  const fail=t=>{if(my!==qrToken)return;card.classList.add('busy');$('qrBusy').textContent='Couldn\u2019t make the link';msg.textContent=t;$('qrRetry').hidden=false;$('qrBtn').disabled=false};
   try{
-    const gif=await makeGifBlob(400),jpg=await stripJpeg(1300000);
-    if((gif.size+jpg.size)*1.34>4100000){msg.textContent='Photos are too large to email. Try a smaller template.';btn.disabled=false;return}
-    msg.textContent='Sending…';
-    const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({to,gif:await toB64(gif),strip:await toB64(jpg)})});
-    if(r.status===404||r.status===405)msg.textContent='Email sending needs the Vercel API and will not work with a local static server. Deploy to Vercel or run the project with Vercel CLI.';
-    else if(!r.ok){
-      let detail='';
-      try{detail=(await r.json()).error||''}catch(e){}
-      if(detail)msg.textContent=detail;
-      else msg.textContent='Could not send the email. Please try again.';
-    }
-    else{msg.textContent='Sent! Check your inbox (and spam folder) for '+to+'.';$('emailTo').value=''}
-  }catch(e){msg.textContent='Something went wrong. Please try again.'}
-  btn.disabled=false};
+    $('qrBusy').textContent='Getting your link…';
+    const gif=await makeGifBlob(400),jpg=await stripJpeg(1500000);
+    if((gif.size+jpg.size)*1.34>4300000){fail('The photos are too big to share. Try a smaller template.');return}
+    const r=await fetch('/api/share',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({gif:await toB64(gif),strip:await toB64(jpg)})});
+    if(my!==qrToken)return;
+    if(r.status===404||r.status===405){fail('The QR page needs the Vercel API, so it won\u2019t work on a plain local server.');return}
+    if(!r.ok){let d='';try{d=(await r.json()).error||''}catch(e){}fail(d||'Something went wrong. Please try again.');return}
+    const out=await r.json();
+    if(my!==qrToken)return;
+    drawQR(out.url);card.classList.remove('busy');
+    msg.textContent='Photos stay online for '+out.days+' days.';
+    $('qrBtn').disabled=false;$('qrBtn').textContent='📱 New QR code';
+  }catch(e){fail('Check the internet connection and try again.')}}
+$('qrBtn').onclick=publishQR;$('qrRetry').onclick=publishQR;
+
+function staleQR(){if(!$('qrcard').hidden){qrReset();$('qrBtn').textContent='📱 Update QR code'}}
 
 /* ===== PRINT: size, copies, paper mode, auto-fit to custom template ===== */
 const PSIZES={'2x6':[2,6],'3x4':[3,4],'6x4':[6,4]};

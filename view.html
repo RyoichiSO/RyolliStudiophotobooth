@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your photos · Ryolli Studio</title>
+<meta name="theme-color" content="#1E130E">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/view.css">
+</head>
+<body>
+<header><img src="/logo-light.png" alt="Ryolli Studio"><p>Roll with the moment</p></header>
+
+<main>
+  <section id="loading" class="card note">
+    <p class="hello">Hang on, grabbing your photos…</p>
+  </section>
+
+  <section id="gone" class="card note" hidden>
+    <p class="hello" id="goneTitle">Hmm, we can’t find these.</p>
+    <p id="goneText">The link might be mistyped, or the photos have been taken down. Ask the staff at the booth and we’ll sort you out.</p>
+  </section>
+
+  <div id="ready" hidden>
+    <div class="intro">
+      <h1>Here you go!</h1>
+      <p>Hope you had fun. Save your favorites below.</p>
+    </div>
+
+    <section class="card">
+      <h2>Photo strip</h2>
+      <div class="stripframe"><img id="stripImg" alt="Your photo strip"></div>
+      <a class="big" id="stripDl" href="#" download>Save photo strip</a>
+    </section>
+
+    <section class="card">
+      <h2>Your GIF</h2>
+      <div class="gifframe"><img id="gifImg" alt="Your animated GIF"></div>
+      <a class="big alt" id="gifDl" href="#" download>Save GIF</a>
+    </section>
+
+    <p class="foot" id="foot"></p>
+    <p class="tip">On iPhone? If a button doesn’t save to Photos, press and hold the picture and tap “Add to Photos”.</p>
+  </div>
+</main>
+
+<footer>Ryolli Studio &middot; thanks for stopping by</footer>
+<script src="/view.js"></script>
+</body>
+</html>

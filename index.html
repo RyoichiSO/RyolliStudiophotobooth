@@ -70,18 +70,21 @@
   <canvas id="strip"></canvas>
   <div class="row" style="margin-top:12px;justify-content:center">
     <button class="btn" id="save">💾 Save to gallery</button>
-    <button class="btn" id="gif">🎞 Download GIF</button>
     <button class="btn" id="dl">⬇ Download PNG</button>
     <button class="btn" id="share">📤 Share / Save to phone</button>
     <button class="btn" id="clear">Clear</button>
   </div>
 
-  <h3>Email my photos</h3>
-  <div class="row emailrow">
-    <input type="email" id="emailTo" placeholder="guest@email.com" autocomplete="email" inputmode="email">
-    <button class="btn" id="emailBtn">📧 Email GIF + photo</button>
+  <div class="qrcard" id="qrcard" hidden>
+    <div class="qrbox"><canvas id="qr" width="240" height="240"></canvas><div id="qrBusy">Getting your link…</div></div>
+    <div class="qrtext">
+      <h3>Scan to get your photos</h3>
+      <p>Open your phone camera and point it here. Your photo strip and GIF will be waiting for you to save.</p>
+      <small id="qrMsg"></small>
+      <button class="btn" id="qrRetry" hidden>Try again</button>
+    </div>
   </div>
-  <small id="emailMsg">Your email is only used to send these photos.</small>
+  <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" id="qrBtn">📱 Show QR code</button></div>
 
   <h3>Print</h3>
   <div class="row" style="justify-content:center">
@@ -116,6 +119,7 @@
 </main>
 
 <div id="printSheet" aria-hidden="true"></div>
+<script src="qr.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

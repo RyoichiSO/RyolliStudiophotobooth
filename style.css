@@ -31,9 +31,7 @@ h3{margin:20px 0 8px;font-weight:800;font-size:13px;text-transform:uppercase;let
 .sw.on{outline:3px solid var(--dark);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 label{font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:4px;flex:1;min-width:90px}
-select,input[type=number],input[type=email]{font:inherit;font-weight:600;padding:8px 10px;background:var(--cream);border:2px solid var(--dark);border-radius:14px;color:var(--dark)}
-.emailrow{justify-content:center}
-.emailrow input[type=email]{flex:1;min-width:200px;max-width:320px}
+select,input[type=number]{font:inherit;font-weight:600;padding:8px 10px;background:var(--cream);border:2px solid var(--dark);border-radius:14px;color:var(--dark)}
 input[type=file]{font-size:12px;max-width:100%}
 input[type=range]{width:100%;accent-color:var(--dark)}
 .stripwrap{text-align:center}
@@ -46,3 +44,14 @@ small{opacity:.7;display:block;margin-top:6px;font-size:12px;font-weight:500}
 .g img{height:220px;display:block;border:2px solid var(--dark);border-radius:6px;background:#fff}
 .g .row{justify-content:center;margin-top:8px}
 #printSheet{display:none}
+.qrcard{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:18px;padding:16px;border:3px solid var(--dark);border-radius:26px;background:var(--yellow);box-shadow:0 5px 0 var(--dark);text-align:left}
+.qrcard[hidden]{display:none}
+.qrbox{position:relative;width:min(240px,60vw);aspect-ratio:1;background:#fff;border:3px solid var(--dark);border-radius:16px;padding:10px;flex:none}
+#qr{width:100%;height:100%;display:block;image-rendering:pixelated}
+#qrBusy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:16px;background:rgba(255,255,255,.93);border-radius:13px;font-family:'Fredoka',sans-serif;font-weight:500}
+.qrcard.busy #qrBusy{display:flex}
+.qrtext{flex:1;min-width:200px;max-width:300px}
+.qrtext h3{margin:0 0 6px;font-family:'Fredoka',sans-serif;font-size:24px;text-transform:none;letter-spacing:0;font-weight:600}
+.qrtext p{margin:0;font-size:14px;line-height:1.45;font-weight:500}
+.qrtext .btn{margin-top:10px;background:var(--cream)}
+[hidden]{display:none!important}
